@@ -31,7 +31,7 @@ HOLE_PITCH = 4.4                                 # 発光と受光の穴の間�
 HOLDER_BOTTOM_WALL = 2.3                         # 発光の穴の下の肉厚 [mm]
 BEAM_Z = 42.0                                    # 光の高さ（発光と受光の中間）[mm]。壁の上端 50 mm より 8 mm 下
 STEEL_DENSITY = 7.85e-3
-MOTOR_MASS_G = 15.0   # N20 ウォームギヤ 6 V B45 42:1（カタログ値 約 15 g）
+MOTOR_MASS_G = 15.0   # N20 ウォームギヤ 6 V 59:1（42:1 の品と同じ約 15 g と仮定）
 
 
 @dataclass
@@ -137,7 +137,7 @@ def default_design(scale: float, throws: int, center_width: float, bp: BuildPara
         # 中央の溝にモータ 2 個を横に並べる。出力軸（直交）がクランク軸と同軸で、内側のフレーム板を貫いて
         # 最初のクランクウェブに直接入る。本体は後ろ向きに伸ばし、前方は壁センサのために空ける。
         Component("motor_L", motor_x, (0.5, cw - 0.5), (h - 7, h + 7), MOTOR_MASS_G, "Silver",
-                  "N20 ウォームギヤ 6 V B45 42:1 + 磁気エンコーダ（約 15 g。外形 12 x 14 x 41 は仮定、図面で確認）"),
+                  "N20 ウォームギヤ 6 V 59:1 + エンコーダ（約 15 g。外形 12 x 14 x 41 は仮定、図面で確認）"),
         Component("motor_R", motor_x, (-(cw - 0.5), -0.5), (h - 7, h + 7), MOTOR_MASS_G, "Silver",
                   "同上"),
         # 基板（1 枚）: 脚とフレーム板より上。壁センサは前端の裏に下げる（前に突き出さない）

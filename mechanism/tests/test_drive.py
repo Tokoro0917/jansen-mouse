@@ -59,7 +59,7 @@ def test_torque_estimates(profile):
 
 
 def test_selected_motor_meets_fast_speed_and_turn():
-    """採用モータ（42:1）は、公称電圧で直進 FAST_SPEED と、安全率込みの旋回トルクで必要回転数を満たす。"""
+    """採用モータは、直進 FAST_SPEED に満充電で届き、公称電圧でも 95 % 以上。旋回は安全率込みで必要回転数を満たす。"""
     from jansen.cli import BATTERY_V, FAST_SPEED, LINK_EFFICIENCY, MASS_KG, MOTOR, TORQUE_MARGIN, TURN_RATE_DPS
     from jansen.assembly import footprint
     from jansen.cli import BUILD, CENTER_WIDTH
@@ -70,8 +70,9 @@ def test_selected_motor_meets_fast_speed_and_turn():
     tread = fp.width - DEFAULT_THROWS * fp.layout.thickness - BUILD.plate
     walk = crank_torque(pr, MASS_KG, link_efficiency=LINK_EFFICIENCY).peak
     turn = spin_turn_torque(pr, MASS_KG, tread, link_efficiency=LINK_EFFICIENCY).peak
-    v_nom = BATTERY_V[0]
-    assert MOTOR.rpm_at(walk, v_nom) / 60 * pr.travel_per_rev >= FAST_SPEED
+    v_nom, v_full = BATTERY_V
+    assert MOTOR.rpm_at(walk, v_full) / 60 * pr.travel_per_rev >= FAST_SPEED
+    assert MOTOR.rpm_at(walk, v_nom) / 60 * pr.travel_per_rev >= 0.95 * FAST_SPEED
     rpm_turn = math.radians(TURN_RATE_DPS) * tread / (2 * pr.body_speed.mean()) / (2 * math.pi) * 60
     assert MOTOR.rpm_at(turn * TORQUE_MARGIN, v_nom) >= rpm_turn * 1.2
     assert MOTOR.stall_current * BATTERY_V[1] / MOTOR.rated_v < 1.5  # DRV8835 の 1 ch あたり

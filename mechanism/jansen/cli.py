@@ -35,19 +35,36 @@ MASS_KG = 0.20
 FOOT_MU = 0.6
 LINK_EFFICIENCY = 0.6
 SEARCH_SPEED = 90.0     # [mm/s]（firmware/include/config.h の kSearchSpeed と合わせる）
-FAST_SPEED = 500.0      # [mm/s]（同 kFastSpeed）
+FAST_SPEED = 270.0      # [mm/s]（同 kFastSpeed）
 TURN_RATE_DPS = 180.0   # [deg/s]（同 kTurnRate）
 TORQUE_MARGIN = 3.0     # モデルの不確かさを見込んだ安全率
 BATTERY_V = (7.4, 8.4)  # 2S LiPo の公称・満充電 [V]
-# 採用したモータ: N20 ウォームギヤ（直交出力）6 V 高出力巻線（B45）42:1、磁気エンコーダ 7 PPR。
-# カタログ値（NFP-GW12T-N20YZ-EN 系の 6 V B45 42:1）: 無負荷 530 rpm、定格 390 rpm @ 0.06 kgf·cm、停動電流 0.65 A 以下、約 15 g。
-MOTOR = MotorSpec("N20 ウォーム 6 V B45 42:1", ratio=42.0, rated_v=6.0, no_load_rpm=530.0, rated_rpm=390.0,
-                  rated_torque=0.06 * KGF_CM, stall_current=0.65, mass_g=15.0)
+# 採用したモータ: N20 ウォームギヤ（直交出力、GW1812-N20 系）6 V 59:1、ホール式エンコーダ 7 PPR。
+# カタログ値（6 V 59:1）: 無負荷 270 rpm、負荷時 220 rpm、停動トルク 492 gf·cm、停動電流 400 mA。
+# 同じ表の「定格トルク」（320 gf·cm）は停動トルクと合わない（直線特性なら負荷時 94 rpm になる）ので使わず、
+# 無負荷回転数と停動トルクから直線特性を作る（停動トルクを小さく見る、安全側）。重さは 42:1 の品と同じ約 15 g と仮定。
+_STALL_59 = 0.492 * KGF_CM
+MOTOR = MotorSpec("N20 ウォーム 6 V 59:1", ratio=59.0, rated_v=6.0, no_load_rpm=270.0, rated_rpm=220.0,
+                  rated_torque=_STALL_59 * (1.0 - 220.0 / 270.0), stall_current=0.40, mass_g=15.0)
 SPEED_TABLE_N = 64      # ファーム / シミュレーション用の胴体速度表の分割数
 
 # 関節図の線分（描画用）
 SEGMENTS = [("O", "A"), ("A", "C"), ("B", "C"), ("A", "D"), ("B", "D"), ("B", "E"),
             ("C", "E"), ("E", "F"), ("D", "F"), ("F", "P"), ("D", "P")]
+
+
+def _top_speed_note(pr, walk_torque: float) -> str:
+    """最短走行の速度 FAST_SPEED に、電池の電圧ごとに届くかの一言。"""
+    v_nom, v_full = BATTERY_V
+    sp = {v: MOTOR.rpm_at(walk_torque, v) / 60 * pr.travel_per_rev for v in BATTERY_V}
+    sp3 = MOTOR.rpm_at(walk_torque * TORQUE_MARGIN, v_nom) / 60 * pr.travel_per_rev
+    if sp[v_nom] >= FAST_SPEED:
+        tail = "届く" if sp3 >= FAST_SPEED else f"届くが、トルクが見積りの 3 倍だと {sp3:.0f} mm/s になる"
+        return (f"- 最短走行 {FAST_SPEED:.0f} mm/s には、公称電圧（{v_nom:.1f} V）で見積りのトルクなら{tail}。"
+                "摩擦係数・関節効率は試作で測って見直す。")
+    return (f"- 最短走行 {FAST_SPEED:.0f} mm/s には、公称電圧（{v_nom:.1f} V）では見積りのトルクでも {sp[v_nom]:.0f} mm/s で"
+            f"届かない（満充電 {v_full:.1f} V なら {sp[v_full]:.0f} mm/s）。電池が減ると最高速度が少し下がる。"
+            "摩擦係数・関節効率は試作で測って見直す。")
 
 
 def build_report(scale: float, throws: int) -> str:
@@ -106,8 +123,7 @@ def build_report(scale: float, throws: int) -> str:
                      f"{MOTOR.stall_torque * v / MOTOR.rated_v / t_turn.peak:.1f} 倍 |")
     lines += [
         "",
-        f"- 直進の最高速度は、見積りのトルクなら {FAST_SPEED:.0f} mm/s を超えるが、トルクが見積りの 3 倍だと"
-        f"公称電圧（{BATTERY_V[0]:.1f} V）では届かない。摩擦係数・関節効率は試作で測って見直す。",
+        _top_speed_note(pr, t_walk.peak),
         f"- 停動電流は {MOTOR.stall_current * BATTERY_V[1] / MOTOR.rated_v:.2f} A（満充電）で、DRV8835 の 1.5 A / ch 以内。",
         "",
         "## 機体外形（干渉チェック済みの積層から算出）",

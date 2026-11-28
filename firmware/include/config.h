@@ -20,7 +20,7 @@ constexpr float kSideBeamSin = mech::kSideSensorSin;
 constexpr float kFrontWallDistMm = 84.0f - mech::kFrontSensorForwardMm;
 constexpr float kFrontSensorSpanMm = 2.0f * mech::kFrontSensorLateralMm;  // FL と FR の左右間隔
 constexpr float kEncoderCountsPerMotorRev = 28.0f;  // 7 極対 x 4 逓倍
-constexpr float kGearRatio = 42.0f;                 // N20 ウォームギヤ 6 V B45 42:1（docs/hardware.md）
+constexpr float kGearRatio = 59.0f;                 // N20 ウォームギヤ 6 V 59:1（docs/hardware.md）
 constexpr float kCountsPerCrankRev = kEncoderCountsPerMotorRev * kGearRatio;
 // 片側の左右モータ取り付け向き補正（前進でカウントが増えるように）
 constexpr int kMotorLSign = 1;
@@ -37,12 +37,15 @@ constexpr float kControlHz = 1000.0f;
 constexpr float kDt = 1.0f / kControlHz;
 
 constexpr float kSearchSpeed = 90.0f;    // [mm/s] 探索 (≈1.7 rev/s)。速度ごとの比較は docs/design.md
-constexpr float kFastSpeed = 500.0f;     // [mm/s] 最短走行 (≈9.2 rev/s = 551 rpm)。モータの見積りの上限は 2S 公称で 537 mm/s
-constexpr float kAccel = 1500.0f;        // [mm/s^2]。500 mm/s まで 0.33 s・83 mm（足の摩擦の上限 μg ≈ 5900 より十分小さい）
+// [mm/s] 最短走行 (≈5.0 rev/s = 298 rpm)。モータの見積りの上限は 2S 公称で約 290、満充電で約 330 mm/s。
+// 上限の 9 割にして、左右の速度差（向き・中央寄せの補正）の余裕を残す。300 mm/s では両輪が PWM いっぱいになって
+// 曲がれず、走行シミュレーションで壁に当たった（docs/design.md「6.3 モータの選定」）
+constexpr float kFastSpeed = 270.0f;
+constexpr float kAccel = 1500.0f;        // [mm/s^2]。270 mm/s まで 0.18 s・24 mm（足の摩擦の上限 μg ≈ 5900 より十分小さい）
 constexpr float kTurnRate = 180.0f;      // [deg/s]
 constexpr float kTurnAccel = 540.0f;     // [deg/s^2]
 
-constexpr float kMaxCrankRps = 10.9f;  // duty 1.0 でのクランク回転数（42:1 を 2S 公称 7.4 V で無負荷 654 rpm。フィードフォワード用）
+constexpr float kMaxCrankRps = 5.55f;  // duty 1.0 でのクランク回転数（59:1 を 2S 公称 7.4 V で無負荷 333 rpm。フィードフォワード用）
 // クランク回転速度 PID (誤差 rev/s -> PWM duty [-1, 1])
 constexpr float kCrankKp = 0.6f, kCrankKi = 6.0f, kCrankKd = 0.0f;
 // 直進時の距離フィードバック (誤差 mm -> 速度補正 mm/s)
