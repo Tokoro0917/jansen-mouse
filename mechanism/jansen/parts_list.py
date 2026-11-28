@@ -272,5 +272,21 @@ def build_parts_list(scale: float, throws: int, center_width: float, bp: BuildPa
         "  ゆる過ぎ・きつ過ぎたら、`jansen/print_only.py` の `PRESS` と、`build_scad` の `fdm_clear` を変えて作り直す。",
         "- D・D' はピンの先のすぐ外側を別の部品（リンク f・f'）が通るので、リンク c・c' の上面のざぐりにキャップを沈める。",
         "",
+        "## 7. 3D プリントの部品だけで組む片側（3 組 = 脚 6 本）+ モータの受け",
+        "",
+        "6. の 1 組を、クランク位相 0° / 120° / 240° で 3 つ重ね、フレーム板 4 枚でつないだもの"
+        "（`cad/print_side_generated.scad`、`jansen/print_side.py`）。モータを付けて速度を試すための試作。",
+        "組と組は、外側のウェブの六角軸を、間のフレーム板の軸受を通して次の組の内側ウェブの六角穴に差してつなぐ"
+        "（六角は 60° ごとに入るので、120° ずつずらして差す）。いちばん内側のウェブには、モータの出力軸（φ3 D カット）を直接差す。",
+        "",
+    ]
+    from .print_side import side_table
+    lines += side_table(leg, bp)
+    lines += [
+        "",
+        "- モータの受けの寸法（`MOTOR_X0` など）は仮定。モータが届いたら測って、`cad/print_side_generated.scad` の先頭の変数を直す。",
+        "- モータの出力軸（8 mm）がウェブを突き抜けて層 1 のリンク j・k に当たらないよう、受けの上の段でモータを下げ、"
+        "軸の先をウェブの上面に揃えている（`SHAFT_LEN` を測って直すと、段の厚さも変わる）。",
+        "",
     ]
     return "\n".join(lines)

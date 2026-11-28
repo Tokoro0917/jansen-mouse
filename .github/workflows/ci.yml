@@ -26,6 +26,7 @@ jobs:
           python -m jansen.cli parts -o ../docs/parts_list.md
           python -m jansen.cli kit -o ../cad/print_kit_generated.scad
           python -m jansen.cli printonly -o ../cad/print_only_generated.scad
+          python -m jansen.cli printside -o ../cad/print_side_generated.scad
           git diff --exit-code
 
   cad:
@@ -50,6 +51,9 @@ jobs:
           done
           for p in $(grep -o 'PART == "[A-Za-z_]*") translate' print_only_generated.scad | sed 's/PART == "\(.*\)") translate/\1/') assembled; do
             openscad --hardwarnings -D "PART=\"$p\"" -o "/tmp/po_$p.stl" print_only_generated.scad
+          done
+          for p in $(grep -o 'PART == "[A-Za-z_]*") translate' print_side_generated.scad | sed 's/PART == "\(.*\)") translate/\1/') assembled; do
+            openscad --hardwarnings -D "PART=\"$p\"" -o "/tmp/ps_$p.stl" print_side_generated.scad
           done
 
   firmware:

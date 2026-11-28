@@ -134,3 +134,14 @@ def test_print_only_module_has_no_collisions():
     assert all(j.pin_d >= 3.0 for j in js)
     assert {j.name for j in js if j.tip == "flush"} == {"D", "D'"}
     assert check_collisions(leg, BUILD, samples=12) == []
+
+
+def test_print_side_has_no_collisions_between_modules():
+    """片側（3 組）: 組をまたぐ部品どうし・フレーム板と部品が、クランク 1 回転で重ならない（CI は 60° ごと）。"""
+    from jansen import JansenLeg
+    from jansen.print_side import build_side, check_side_collisions
+
+    leg = JansenLeg(scale=DEFAULT_SCALE)
+    parts = build_side(leg, BUILD)
+    assert sum(p.count for p in parts) == 76   # + モータの受けと蓋で 78
+    assert check_side_collisions(leg, BUILD, samples=6) == []
