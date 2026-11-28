@@ -41,6 +41,8 @@ HEX_HOLE_AF = 3.15
 JOURNAL = 3.8
 TIE_HOLE = 2.2
 POST_D = 4.0
+MOTOR_SHAFT_D = 3.0      # モータの出力軸（N20 ウォーム: φ3 D カット）
+MOTOR_SHAFT_FLAT = 2.5   # D カットの平面までの寸法
 
 
 @dataclass
@@ -131,7 +133,8 @@ def _hexagon(x, y, af):
     return Polygon([(x + r * math.cos(math.radians(60 * i)), y + r * math.sin(math.radians(60 * i))) for i in range(6)])
 
 
-def build(leg: JansenLeg, bp: BuildParams, fdm_clear: float = 0.0) -> tuple[list[PrintPart], list[Joint]]:
+def build(leg: JansenLeg, bp: BuildParams, fdm_clear: float = 0.0,
+          web0_hole: str = "hex") -> tuple[list[PrintPart], list[Joint]]:
     """fdm_clear: FDM の 3D プリンタで穴が小さめにできる分。すべての穴（回る穴・圧入の穴）の径に足す。"""
     lay = solve_layers(leg, bp)
     n = lay.n_layers
@@ -208,7 +211,13 @@ def build(leg: JansenLeg, bp: BuildParams, fdm_clear: float = 0.0) -> tuple[list
                     Point(x, y).buffer((j.pin_d - PRESS + fdm_clear) / 2, 32)), z_top + 0.1, z_top + CAP_H, f"cap:{j.name}")],
                 (x, y, z_top + 0.1)))
     # クランク軸・フレーム板
-    holes["web0"].append(_hexagon(ox, oy, HEX_HOLE_AF + fdm_clear))
+    if web0_hole == "dcut":   # モータの出力軸（φ3、D カットの平面まで 2.5 mm）を直接差す
+        d = MOTOR_SHAFT_D + fdm_clear + 0.1
+        flat = MOTOR_SHAFT_FLAT - MOTOR_SHAFT_D / 2 + (fdm_clear + 0.1) / 2
+        holes["web0"].append(Point(ox, oy).buffer(d / 2, 32).intersection(
+            Polygon([(ox - d, oy - d), (ox + flat, oy - d), (ox + flat, oy + d), (ox - d, oy + d)])))
+    else:
+        holes["web0"].append(_hexagon(ox, oy, HEX_HOLE_AF + fdm_clear))
     tops[f"web{n + 1}"].append(Solid(f"web{n + 1}", _hexagon(ox, oy, HEX_AF), z(n + 1) + t,
                                      z(n + 1) + t + bp.washer + t + bp.washer + t, "hexstub"))
     for fr in ("frame_outer", "frame_inner"):

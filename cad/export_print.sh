@@ -29,6 +29,11 @@ PO=$(grep -o 'PART == "[A-Za-z_]*") translate' print_only_generated.scad | sed '
 for part in $PO; do
   openscad --hardwarnings -q -D "PART=\"$part\"" -o "$OUT/po_$part.stl" print_only_generated.scad
 done
+PS=$(grep -o 'PART == "[A-Za-z_]*") translate' print_side_generated.scad | sed 's/PART == "\(.*\)") translate/\1/')
+for part in $PS; do
+  openscad --hardwarnings -q -D "PART=\"$part\"" -o "$OUT/ps_$part.stl" print_side_generated.scad
+done
+echo "3D プリントだけで組む片側: ps_*.stl $(echo $PS | wc -w) 種類（数は docs/parts_list.md の 7.）"
 echo "3D プリントだけで組む 1 組: po_*.stl $(echo $PO | wc -w) 個（docs/parts_list.md の 6.。穴の拡大は SCAD に入っている）"
 echo "試作キット（1 組分）: kit_*.stl ${#KIT[@]} 個（docs/parts_list.md の 5.）"
 echo "書き出し先: $(pwd)/$OUT（穴の拡大 ${CLEAR} mm）。layout.stl は脚 1 本分の 6 部品を並べたもの"
