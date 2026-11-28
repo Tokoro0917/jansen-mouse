@@ -342,11 +342,10 @@ def build_assembly(scale: float, throws: int, theta_deg: float) -> str:
     """指定クランク角での全体組立図（OpenSCAD）。parts.scad の部品を配置する。"""
     import numpy as np
 
-    from .assembly import _module_poses, module_parts
+    from .assembly import _module_poses, layer_offset, module_parts
 
     leg = JansenLeg(scale=scale)
     lay = footprint(scale, throws, CENTER_WIDTH, BUILD).layout
-    pitch = BUILD.plate + BUILD.washer
     module_t = lay.thickness
     ground = gait_metrics(leg).ground_y
     out = ["// 自動生成: python -m jansen.cli assembly （手で編集しないこと）",
@@ -371,10 +370,10 @@ def build_assembly(scale: float, throws: int, theta_deg: float) -> str:
         for mod in range(throws):
             th = math.radians(theta_deg) + 2 * math.pi * mod / throws
             pose = {k: np.asarray(v) for k, v in _module_poses(leg, th).items()}
-            base = CENTER_WIDTH / 2 + mod * module_t + BUILD.plate  # フレーム板の外側から
-            def z_of(layer):
-                return side * (base + layer * pitch) - (BUILD.plate if side < 0 else 0)
-            out.append(f"color(\"Gray\") translate([0,0,{side * (base - BUILD.plate) - (BUILD.plate if side < 0 else 0):.3f}]) frame();")
+            base = CENTER_WIDTH / 2 + mod * module_t  # このモジュールのフレーム板の内側の面
+            def z_of(layer):  # 層 -1 = フレーム板、0 = 内側のウェブ（間にワッシャ）
+                return side * (base + layer_offset(layer, BUILD)) - (BUILD.plate if side < 0 else 0)
+            out.append(f"color(\"Gray\") translate([0,0,{z_of(-1):.3f}]) frame();")
             for wl in (0, lay.n_layers + 1):
                 place(pose["O"], pose["A"], None, z_of(wl), "DimGray", "web()")
             for name, joints in parts.items():
@@ -435,7 +434,7 @@ def build_footprint_table(center_width: float) -> str:
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="jansen")
     p.add_argument("command",
-                   choices=["report", "plot", "anim", "header", "scad", "footprint", "assembly", "body", "drawing"])
+                   choices=["report", "plot", "anim", "header", "scad", "footprint", "assembly", "body", "drawing", "parts", "guide", "kit", "printonly"])
     p.add_argument("--scale", type=float, default=DEFAULT_SCALE)
     p.add_argument("--throws", type=int, default=DEFAULT_THROWS)
     p.add_argument("--theta", type=float, default=30.0, help="assembly のクランク角 [deg]")
@@ -455,8 +454,25 @@ def main(argv=None) -> None:
         text = build_header(args.scale, args.throws)
         (args.out.write_text(text, encoding="utf-8") if args.out else print(text, end=""))
     elif args.command == "drawing":
-        from .drawing import three_views
+        from .drawing import joint_diagram, three_views
         print(three_views(args.scale, args.throws, CENTER_WIDTH, BUILD, args.out or Path("out")))
+        print(joint_diagram(args.scale, BUILD, args.out or Path("out")))
+    elif args.command == "printonly":
+        from .print_only import build_scad as build_print_only
+        text = build_print_only(JansenLeg(scale=args.scale), BUILD)
+        (args.out.write_text(text, encoding="utf-8") if args.out else print(text, end=""))
+    elif args.command == "kit":
+        from .print_kit import build_kit_scad
+        text = build_kit_scad(JansenLeg(scale=args.scale), BUILD)
+        (args.out.write_text(text, encoding="utf-8") if args.out else print(text, end=""))
+    elif args.command == "guide":
+        from .assembly_guide import build_guide
+        for p in build_guide(args.scale, args.throws, CENTER_WIDTH, BUILD, args.out or Path("out")):
+            print(p)
+    elif args.command == "parts":
+        from .parts_list import build_parts_list
+        text = build_parts_list(args.scale, args.throws, CENTER_WIDTH, BUILD)
+        (args.out.write_text(text, encoding="utf-8") if args.out else print(text, end=""))
     elif args.command == "body":
         print("\n".join(build_body_section(args.scale, args.throws)))
     elif args.command in ("scad", "footprint", "assembly"):
