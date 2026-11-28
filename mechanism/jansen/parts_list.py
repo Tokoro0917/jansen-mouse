@@ -9,7 +9,7 @@ import math
 from dataclasses import dataclass
 
 from .assembly import BuildParams, _module_poses, _shape, module_parts, solve_layers
-from .body import HOLDER_D, HOLDER_W, holder_dims, default_design
+from .body import HOLDER_D, HOLDER_W, MOTOR_SHAFT_STOCK, holder_dims, default_design, motor_shaft_length
 from .linkage import JansenLeg
 
 HOLE = 3.2           # ピン穴（cad/parts.scad の HOLE）
@@ -235,6 +235,8 @@ def build_parts_list(scale: float, throws: int, center_width: float, bp: BuildPa
         f"| タイロッドのスリーブ（内径 2.2） | {frame_gap:.1f} mm | {2 * 2 * throws} | フレーム板の間（1 モジュールの厚さ − フレーム板）|",
         f"| M2 ネジ（基板 → ブリッジ） | 長さ 5 mm 前後 | 4 | ブリッジの下穴 φ1.8 にねじ込む |",
         f"| M2 ネジ（モータ押さえ → ブリッジ） | 長さ 約 {clamp_h + 5:.0f} mm | 2 | モータ押さえの柱を下から通す |",
+        f"| モータの出力軸（加工） | {MOTOR_SHAFT_STOCK:.0f} mm → **{motor_shaft_length(bp):.1f} mm**（ギヤボックスの面から） | 2 | "
+        "買ったままだと内側のウェブから出て、脚の層 1（リンク j, k の通り道）に当たる。金のこ・ディスクで切り、バリを取る |",
         "| 足のゴム | ゴムシート / 熱収縮チューブ | " + str(4 * throws) + " | 足三角形の足先 |",
         "",
         "電装部品（マイコン・モータ・センサ・電池など）は [hardware.md](hardware.md#部品表1-台分の目安) の部品表を参照。",
