@@ -121,3 +121,16 @@ def test_print_kit_bosses_and_pins():
     for p in pin_plan(leg, BUILD):
         assert all(e in ("頭", "接着", "接着（面一）") for e in p["ends"])
         assert p["length"] > 0
+
+
+def test_print_only_module_has_no_collisions():
+    """ピンも刷る 1 組: クランク 1 回転で、どの部品の立体も重ならない（CI は 30° ごと。手元では 5° ごとで確認済み）。"""
+    from jansen import JansenLeg
+    from jansen.print_only import build, check_collisions
+
+    leg = JansenLeg(scale=DEFAULT_SCALE)
+    parts, js = build(leg, BUILD)
+    assert len(js) == 11
+    assert all(j.pin_d >= 3.0 for j in js)
+    assert {j.name for j in js if j.tip == "flush"} == {"D", "D'"}
+    assert check_collisions(leg, BUILD, samples=12) == []
