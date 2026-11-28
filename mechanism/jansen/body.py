@@ -32,6 +32,17 @@ HOLDER_BOTTOM_WALL = 2.3                         # 発光の穴の下の肉厚 [
 BEAM_Z = 42.0                                    # 光の高さ（発光と受光の中間）[mm]。壁の上端 50 mm より 8 mm 下
 STEEL_DENSITY = 7.85e-3
 MOTOR_MASS_G = 15.0   # N20 ウォームギヤ 6 V 59:1（42:1 の品と同じ約 15 g と仮定）
+# モータの出力軸（φ3 D カット）。ギヤボックスの面は内側のフレーム板から MOTOR_FACE_GAP 離れ、軸はフレーム板の軸受穴・
+# ワッシャを通って、最も内側のクランクウェブ（web_motor()）の D カット穴に入る。ウェブの外側の面のすぐ外は脚の層 1 で、
+# リンク j, k が回転中にクランク中心 O の上を通るので、軸の先端がウェブから出てはいけない（motor_shaft_problems）。
+# 買ったままの軸（約 8 mm）ではウェブから 4.2 mm 出る。モータを中央に寄せると左右のギヤボックス（12 mm ずつ）が
+# 重なり（両方の軸がクランク軸と同軸なので、前後・上下にずらしても逃げられない）、溝を広げるなら 26 → 35 mm（機体が 9 mm 太る）。
+# そこで軸を motor_shaft_length()（3.5 mm）に切る。
+MOTOR_GEARBOX_T = 12.0     # ギヤボックスの出力軸方向の厚み [mm]（仮定。購入前に確かめる）
+MOTOR_FACE_GAP = 0.5       # ギヤボックスの面と内側のフレーム板の内側の面の隙間 [mm]
+MOTOR_SHAFT_STOCK = 8.0    # 買ったままの出力軸の長さ（ギヤボックスの面から）[mm]（仮定。購入前に確かめる）
+SHAFT_TIP_MARGIN = 0.3     # 軸の先端を、内側のウェブの外側の面（脚の層 1 の側）からこれだけ引っ込める [mm]
+SHAFT_MIN_ENGAGE = 1.0     # 軸がウェブの D カット穴にかかる長さの最小 [mm]
 
 
 @dataclass
@@ -59,6 +70,20 @@ class Sensor:
 
 
 @dataclass
+class Shaft:
+    """モータの出力軸。ギヤボックスの面 face_y から side（+1 = 左 / -1 = 右）の向きに length だけ出る。"""
+
+    name: str
+    face_y: float
+    side: int
+    length: float
+
+    @property
+    def tip_y(self) -> float:
+        return self.face_y + self.side * self.length
+
+
+@dataclass
 class Obstacle:
     """y 範囲 [y0, y1] に、xz 平面の多角形 poly で表される脚・フレームの占有域。"""
 
@@ -76,6 +101,7 @@ class BodyDesign:
     build: BuildParams
     components: list[Component] = field(default_factory=list)
     sensors: list[Sensor] = field(default_factory=list)
+    shafts: list[Shaft] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------- 脚・フレームの占有域
@@ -111,6 +137,38 @@ def leg_obstacles(scale: float, throws: int, center_width: float, bp: BuildParam
     return obs, h
 
 
+# ---------------------------------------------------------------- モータの出力軸
+def inner_web_faces(center_width: float, bp: BuildParams) -> tuple[float, float]:
+    """最も内側のクランクウェブ（モータ軸が入る）の両面の |y| [mm]。外側の面のすぐ外が脚の層 1。"""
+    lo = center_width / 2 + layer_offset(0, bp)
+    return lo, lo + bp.plate
+
+
+def motor_shaft_length(bp: BuildParams) -> float:
+    """取り付けるときの出力軸の長さ（ギヤボックスの面から）[mm]。
+
+    隙間 + フレーム板 + ワッシャ + ウェブ = 0.5 + 1.5 + 0.3 + 1.5 = 3.8 mm から SHAFT_TIP_MARGIN を引いた長さ。
+    買ったままの軸（MOTOR_SHAFT_STOCK）をこの長さに切る。
+    """
+    return MOTOR_FACE_GAP + layer_offset(0, bp) + bp.plate - SHAFT_TIP_MARGIN
+
+
+def motor_shaft_problems(d: BodyDesign) -> list[str]:
+    """出力軸の先端が内側のウェブから脚の層 1 に出ていないか、ウェブの D カット穴に十分かかっているか。"""
+    web_lo, web_hi = inner_web_faces(d.center_width, d.build)
+    problems = []
+    for s in d.shafts:
+        tip = s.side * s.tip_y
+        if tip > web_hi - SHAFT_TIP_MARGIN + 1e-6:
+            where = (f"内側のウェブから {tip - web_hi:.1f} mm 出て脚の層 1（リンク j, k の通り道）に入る" if tip > web_hi
+                     else f"内側のウェブの外側の面まで {web_hi - tip:.1f} mm しかない（{SHAFT_TIP_MARGIN} mm 以上ほしい）")
+            problems.append(f"{s.name} の先端が{where}")
+        if tip < web_lo + SHAFT_MIN_ENGAGE - 1e-6:
+            problems.append(f"{s.name} がウェブの D カット穴に {max(tip - web_lo, 0):.1f} mm しかかからない"
+                            f"（{SHAFT_MIN_ENGAGE} mm 以上ほしい）")
+    return problems
+
+
 # ---------------------------------------------------------------- 標準の配置
 def default_design(scale: float, throws: int, center_width: float, bp: BuildParams) -> BodyDesign:
     """標準の部品配置。寸法・重量は代表的な市販品の値で、購入品に合わせて直す（docs/hardware.md）。
@@ -133,12 +191,16 @@ def default_design(scale: float, throws: int, center_width: float, bp: BuildPara
     # ブリッジの体積: 天板 2.5 mm + タイロッドの所のリブ 5 mm × 2 + モータ押さえのボス φ6 × 2（樹脂は 6 割）
     bridge_vol = ((bridge_x[1] - bridge_x[0]) * bw * 2.5 + 2 * 5.0 * bw * bh + 2 * math.pi * 3.0 ** 2 * bh)
     d = BodyDesign(scale, throws, center_width, bp)
+    face = cw - MOTOR_FACE_GAP                      # ギヤボックスの出力軸側の面（|y|）
+    motor_y = (face - MOTOR_GEARBOX_T, face)
     d.components = [
         # 中央の溝にモータ 2 個を横に並べる。出力軸（直交）がクランク軸と同軸で、内側のフレーム板を貫いて
         # 最初のクランクウェブに直接入る。本体は後ろ向きに伸ばし、前方は壁センサのために空ける。
-        Component("motor_L", motor_x, (0.5, cw - 0.5), (h - 7, h + 7), MOTOR_MASS_G, "Silver",
-                  "N20 ウォームギヤ 6 V 59:1 + エンコーダ（約 15 g。外形 12 x 14 x 41 は仮定、図面で確認）"),
-        Component("motor_R", motor_x, (-(cw - 0.5), -0.5), (h - 7, h + 7), MOTOR_MASS_G, "Silver",
+        # 出力軸は買ったまま（8 mm）だと内側のウェブから出て脚の層 1 に入るので、motor_shaft_length() に切る。
+        Component("motor_L", motor_x, motor_y, (h - 7, h + 7), MOTOR_MASS_G, "Silver",
+                  "N20 ウォームギヤ 6 V 59:1 + エンコーダ（約 15 g。外形 12 x 14 x 41 は仮定、図面で確認）。"
+                  f"出力軸は {motor_shaft_length(bp):.1f} mm に切る"),
+        Component("motor_R", motor_x, (-motor_y[1], -motor_y[0]), (h - 7, h + 7), MOTOR_MASS_G, "Silver",
                   "同上"),
         # 基板（1 枚）: 脚とフレーム板より上。壁センサは前端の裏に下げる（前に突き出さない）
         Component("deck", (-40, BOARD_FRONT_X), (-30, 30), (deck_z, top),
@@ -152,6 +214,8 @@ def default_design(scale: float, throws: int, center_width: float, bp: BuildPara
         Component("bridge", bridge_x, (-(cw - 0.5), cw - 0.5), bridge_z, bridge_vol * 0.6 * 1.24e-3,
                   "LightSteelBlue", "ブリッジ（PLA）。天板とタイロッドの所のリブだけ"),
     ]
+    d.shafts = [Shaft("motor_L の出力軸", face, 1, motor_shaft_length(bp)),
+                Shaft("motor_R の出力軸", -face, -1, motor_shaft_length(bp))]
     for name, (x, y), a in SENSOR_LAYOUT:
         d.components.append(holder_component(name, x, y, a, deck_z))
     d.sensors = [Sensor(name, (x, y, BEAM_Z), a, f"holder_{name}") for name, (x, y), a in SENSOR_LAYOUT]
@@ -378,6 +442,7 @@ def support_half_width(d: BodyDesign, n: int = 180) -> float:
 @dataclass
 class BodyReport:
     interference: list[str]
+    motor_shaft: list[str]
     blockers: dict[str, list[str]]
     legacy_blockers: dict[str, list[str]]
     turning_radius: float
@@ -406,6 +471,7 @@ def evaluate(d: BodyDesign, density: float = 1.41e-3) -> BodyReport:
     tip = math.degrees(math.atan2(support_half - abs(cog[1]), cog[2]))
     return BodyReport(
         interference=component_interference(d, obs),
+        motor_shaft=motor_shaft_problems(d),
         blockers=sensor_blockers(d, obs),
         legacy_blockers=sensor_blockers(BodyDesign(d.scale, d.throws, d.center_width, d.build), obs, legacy_sensors()),
         turning_radius=radius, turning_limiter=who,

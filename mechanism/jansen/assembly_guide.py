@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from .assembly import BuildParams, _module_poses, layer_offset, module_parts, solve_layers
+from .body import MOTOR_FACE_GAP, MOTOR_GEARBOX_T
 from .linkage import JansenLeg
 from .parts_list import LINK_NAME, pin_specs
 
@@ -135,7 +136,9 @@ def side_scad(leg: JansenLeg, bp: BuildParams, throws: int, center_width: float,
         out.append(f"color(\"Black\") translate([{sx * la:.3f},{bp.spacer_y:.3f},{center_width / 2 - 6:.3f}]) "
                    f"cylinder(d = 2, h = {z_last - center_width / 2 + 12:.3f}, $fn = 16);")
     # モータ（中央の溝の側、出力軸がいちばん内側のウェブに入る）
-    out.append(f"color(\"Silver\") translate([-34, -7, {center_width / 2 - 12.5:.3f}]) cube([41, 14, 12]);")
+    # 出力軸は motor_shaft_length() に切ってあり、先端は内側のウェブの中で止まる（脚の層 1 に出ない）
+    out.append(f"color(\"Silver\") translate([-34, -7, {center_width / 2 - MOTOR_FACE_GAP - MOTOR_GEARBOX_T:.3f}]) "
+               f"cube([41, 14, {MOTOR_GEARBOX_T:g}]);")
     # 重ねる向き（z）を横にして、脚が下に垂れる向きで見る
     return "\n".join(out[:2] + ["rotate([0,90,0]) rotate([0,0,90]) {"] + out[2:] + ["}"]) + "\n"
 

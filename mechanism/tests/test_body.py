@@ -18,6 +18,49 @@ def test_components_do_not_hit_legs_or_each_other(report):
     assert report.interference == []
 
 
+def test_motor_shafts_stay_inside_the_inner_web(design, report):
+    """モータの出力軸の先端は、最も内側のクランクウェブの外側の面より内側で止まる（脚の層 1 に出ない）。
+
+    層 1 はリンク j, k がクランク中心 O の上を通る所なので、軸が出ていると当たる。
+    """
+    from jansen.assembly import layer_offset
+    from jansen.body import SHAFT_MIN_ENGAGE, inner_web_faces
+
+    assert report.motor_shaft == []
+    web_lo, web_hi = inner_web_faces(CENTER_WIDTH, BUILD)
+    layer1 = CENTER_WIDTH / 2 + layer_offset(1, BUILD)  # 脚の層 1 の下面
+    assert web_hi < layer1
+    assert len(design.shafts) == 2
+    for s in design.shafts:
+        tip = s.side * s.tip_y
+        assert web_lo + SHAFT_MIN_ENGAGE <= tip < web_hi, s.name
+        # 軸はモータのギヤボックスの面から出ている
+        motor = next(c for c in design.components if c.name == ("motor_L" if s.side > 0 else "motor_R"))
+        assert s.face_y == (motor.y[1] if s.side > 0 else motor.y[0])
+
+
+def test_uncut_motor_shaft_is_caught():
+    """買ったままの 8 mm の軸は層 1 に 4.2 mm 出る。検査がそれを見つけること（短すぎてウェブにかからない軸も）。"""
+    from dataclasses import replace
+
+    from jansen.body import MOTOR_SHAFT_STOCK, motor_shaft_problems
+
+    d = default_design(DEFAULT_SCALE, DEFAULT_THROWS, CENTER_WIDTH, BUILD)
+    d.shafts = [replace(s, length=MOTOR_SHAFT_STOCK) for s in d.shafts]
+    problems = motor_shaft_problems(d)
+    assert len(problems) == 2 and all("4.2 mm 出て" in p for p in problems), problems
+    d.shafts = [replace(s, length=2.5) for s in d.shafts]
+    assert len(motor_shaft_problems(d)) == 2
+
+
+def test_motors_cannot_be_moved_inward_instead_of_cutting_the_shaft():
+    """軸を切らずにモータを中央に寄せると、左右のギヤボックスが重なる（だから軸を切る）。"""
+    from jansen.body import MOTOR_GEARBOX_T, MOTOR_SHAFT_STOCK, SHAFT_TIP_MARGIN, inner_web_faces
+
+    face = inner_web_faces(CENTER_WIDTH, BUILD)[1] - SHAFT_TIP_MARGIN - MOTOR_SHAFT_STOCK
+    assert face - MOTOR_GEARBOX_T < 0  # 中心線を越える = 反対側のモータと重なる
+
+
 def test_wall_sensors_have_clear_line_of_sight(report):
     assert all(not b for b in report.blockers.values()), report.blockers
 

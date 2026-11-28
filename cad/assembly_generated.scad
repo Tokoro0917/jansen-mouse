@@ -108,6 +108,8 @@ color("Navy") translate([-13.00, -30.00, 28.50]) cube([53.00, 21.00, 4.00]);  //
 color("Purple") translate([27.00, 18.00, 28.50]) cube([10.00, 10.00, 1.00]);  // imu
 color("Maroon") translate([15.00, 18.00, 28.50]) cube([10.00, 10.00, 2.00]);  // driver
 color("Gold") translate([5.64, -5.79, 28.50]) cube([34.00, 18.00, 12.00]);  // battery
+color("Silver") translate([0, -12.50, 0]) rotate([90, 0, 0]) cylinder(d = 3, h = 3.50, $fn = 16);  // motor_L の出力軸
+color("Silver") translate([0, 12.50, 0]) rotate([-90, 0, 0]) cylinder(d = 3, h = 3.50, $fn = 16);  // motor_R の出力軸
 color("Red", 0.6) hull() { translate([34.00, -9.00, 5.27]) sphere(0.8, $fn=8); translate([84.00, -9.00, 5.27]) sphere(0.8, $fn=8); }  // 壁センサ FL の光路
 color("Red", 0.6) hull() { translate([34.00, 9.00, 5.27]) sphere(0.8, $fn=8); translate([84.00, 9.00, 5.27]) sphere(0.8, $fn=8); }  // 壁センサ FR の光路
 color("Red", 0.6) hull() { translate([37.00, -5.00, 5.27]) sphere(0.8, $fn=8); translate([58.17, -84.00, 5.27]) sphere(0.8, $fn=8); }  // 壁センサ L の光路

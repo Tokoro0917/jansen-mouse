@@ -53,6 +53,8 @@ module tri_foot() { tri_plate(L_g, L_i, L_h, foot = true); }
 // クランクウェブ: 組立クランク軸の腕。O に六角穴、A にクランクピン圧入穴。
 // 1 モジュールに 2 枚（脚の層の両側）。モジュール間の位相は六角穴で 60° 刻みに合わせる。
 // motor = true は最も内側のウェブ用で、O にモータ出力軸（φ3 D カット）を直接差し込む。
+// 出力軸はギヤボックスの面から MOTOR_SHAFT（3.5 mm）に切り、先端をこのウェブの中で止める。
+// 外側の面から出ると、すぐ外の脚の層 1 でクランク中心の上を通るリンク j, k に当たる（jansen/body.py）。
 module d_hole() { intersection() { circle(d = D_HOLE); translate([-2, -1.6 - FDM_CLEAR / 2]) square([4, 4.1]); } }
 module web(motor = false) {
   linear_extrude(T) difference() {

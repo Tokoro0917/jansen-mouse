@@ -18,7 +18,8 @@ import numpy as np
 from pathlib import Path
 
 from .assembly import BuildParams, PART_JOINTS, footprint
-from .body import (HOLDER_D, HOLDER_W, SENSOR_LAYOUT, holder_dims, side_sensor_geometry,
+from .body import (HOLDER_D, HOLDER_W, MOTOR_SHAFT_STOCK, SENSOR_LAYOUT, holder_dims, inner_web_faces,
+                   motor_shaft_length, side_sensor_geometry,
                    default_design, evaluate, leg_obstacles, sensor_ray)
 from .drive import KGF_CM, MotorSpec, crank_torque, drive_profile, spin_turn_torque
 from .gait import standard_side, support_analysis
@@ -170,6 +171,10 @@ def build_body_section(scale: float, throws: int) -> list[str]:
         "## 機体の部品配置",
         "",
         f"- 部品と脚・フレームの干渉: {ok(rep.interference)}",
+        f"- モータの出力軸: 買ったままの {MOTOR_SHAFT_STOCK:.1f} mm を {motor_shaft_length(BUILD):.1f} mm に切る"
+        f"（先端は内側のウェブの外側の面 |y| = {inner_web_faces(CENTER_WIDTH, BUILD)[1]:.1f} mm から "
+        f"{inner_web_faces(CENTER_WIDTH, BUILD)[1] - abs(d.shafts[0].tip_y):.1f} mm 内側）。"
+        f"脚の層 1 への突き出し: {ok(rep.motor_shaft)}",
         f"- 超信地旋回の半径: {rep.turning_radius:.1f} mm（{rep.turning_limiter}）"
         f" / 壁まで {84.0:.0f} mm（余裕 {84.0 - rep.turning_radius:.1f} mm）",
         f"- 部品の最低地上高: {rep.min_ground_clearance:.1f} mm",
@@ -328,6 +333,8 @@ def build_scad(scale: float, throws: int) -> str:
         "HOLDER = [{:.2f}, {:.2f}, {:.2f}, {:.2f}, {:.2f}];".format(HOLDER_W, HOLDER_D, *holder_dims(comp["deck"].z[0])) +
         "  // 幅, 奥行き, 高さ, 発光の穴, 受光の穴（基板の下面から）",
         f"MOTOR_X = {rng('motor_L', 'x')}; MOTOR_Z = {rng('motor_L', 'z')};",
+        f"MOTOR_SHAFT = {motor_shaft_length(BUILD):.2f};  // 出力軸をギヤボックスの面からこの長さに切る"
+        f"（買ったままの {MOTOR_SHAFT_STOCK:.0f} mm では内側のウェブから脚の層 1 に出る）",
         f"DECK_X = {rng('deck', 'x')}; DECK_Y = {rng('deck', 'y')};",
 
     ])
@@ -398,6 +405,9 @@ def build_assembly(scale: float, throws: int, theta_deg: float) -> str:
             continue  # 実際の形状（bridge()・sensor_holder()）で描く
         out.append(f"color(\"{c.color}\") translate([{c.x[0]:.2f}, {-c.y[1]:.2f}, {c.z[0] - h:.2f}]) "
                    f"cube([{c.x[1] - c.x[0]:.2f}, {c.y[1] - c.y[0]:.2f}, {c.z[1] - c.z[0]:.2f}]);  // {c.name}")
+    for s in d.shafts:  # 出力軸（切った長さ）。クランク軸 (x = 0, z = h) 上で、ギヤボックスの面から外向き
+        out.append(f"color(\"Silver\") translate([0, {-s.face_y:.2f}, 0]) rotate([{s.side * 90}, 0, 0]) "
+                   f"cylinder(d = 3, h = {s.length:.2f}, $fn = 16);  // {s.name}")
     for sn in d.sensors:
         (x0, y0), (x1, y1) = sensor_ray(sn)
         z = sn.origin[2] - h
