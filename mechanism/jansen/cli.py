@@ -418,7 +418,7 @@ def build_footprint_table(center_width: float) -> str:
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="jansen")
     p.add_argument("command",
-                   choices=["report", "plot", "anim", "header", "scad", "footprint", "assembly", "body", "drawing", "parts", "guide", "kit"])
+                   choices=["report", "plot", "anim", "header", "scad", "footprint", "assembly", "body", "drawing", "parts", "guide", "kit", "printonly"])
     p.add_argument("--scale", type=float, default=DEFAULT_SCALE)
     p.add_argument("--throws", type=int, default=DEFAULT_THROWS)
     p.add_argument("--theta", type=float, default=30.0, help="assembly のクランク角 [deg]")
@@ -441,6 +441,10 @@ def main(argv=None) -> None:
         from .drawing import joint_diagram, three_views
         print(three_views(args.scale, args.throws, CENTER_WIDTH, BUILD, args.out or Path("out")))
         print(joint_diagram(args.scale, BUILD, args.out or Path("out")))
+    elif args.command == "printonly":
+        from .print_only import build_scad as build_print_only
+        text = build_print_only(JansenLeg(scale=args.scale), BUILD)
+        (args.out.write_text(text, encoding="utf-8") if args.out else print(text, end=""))
     elif args.command == "kit":
         from .print_kit import build_kit_scad
         text = build_kit_scad(JansenLeg(scale=args.scale), BUILD)
